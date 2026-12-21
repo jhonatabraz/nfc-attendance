@@ -134,7 +134,7 @@
           if (record.recordType === "text") {
             const decoder = new TextDecoder(record.encoding || "utf-8");
             const rawText = decoder.decode(record.data).trim();
-            const match = rawText.match(/\bATH-\d+\b/i);
+            const match = rawText.match(/ATH-\d{3}/i);
             athleteId = match ? match[0].toUpperCase() : "";
             break;
           }
