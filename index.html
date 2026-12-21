@@ -14,15 +14,12 @@
       background: #f4f6f8;
       color: #222;
     }
-
     h1 { text-align: center; }
-
     label {
       display: block;
       margin-top: 18px;
       font-weight: bold;
     }
-
     input, button {
       width: 100%;
       box-sizing: border-box;
@@ -31,20 +28,19 @@
       font-size: 16px;
       border-radius: 8px;
     }
-
     input { border: 1px solid #bbb; }
-
     button {
       border: 0;
       background: #1769aa;
       color: white;
       font-weight: bold;
       cursor: pointer;
-      margin-top: 24px;
+      margin-top: 20px;
     }
-
     button:disabled { background: #888; }
-
+    #stop {
+      background: #b3261e;
+    }
     #status {
       margin-top: 22px;
       padding: 14px;
@@ -52,6 +48,12 @@
       border-radius: 8px;
       text-align: center;
       min-height: 24px;
+    }
+    #counter {
+      text-align: center;
+      font-size: 18px;
+      font-weight: bold;
+      margin-top: 18px;
     }
   </style>
 </head>
@@ -69,7 +71,9 @@
   <input id="token" type="password" placeholder="Introduz o teu token">
 
   <button id="start">Start NFC Scanner</button>
+  <button id="stop" disabled>Stop Scanner</button>
 
+  <div id="counter">Presenças registadas: 0</div>
   <div id="status">Ready to scan.</div>
 
 <script>
@@ -77,9 +81,23 @@
 
   const statusBox = document.getElementById("status");
   const startButton = document.getElementById("start");
+  const stopButton = document.getElementById("stop");
+
+  let reader = null;
+  let controller = null;
+  let scanning = false;
+  let attendanceCount = 0;
+  let lastAthleteId = "";
+  let lastScanTime = 0;
+  let scanQueue = Promise.resolve();
 
   function showStatus(message) {
     statusBox.textContent = message;
+  }
+
+  function updateCounter() {
+    document.getElementById("counter").textContent =
+      "Presenças registadas: " + attendanceCount;
   }
 
   async function sendAttendance(athleteId) {
@@ -87,19 +105,14 @@
     const coach = document.getElementById("coach").value.trim();
     const token = document.getElementById("token").value.trim();
 
-    if (!sessionId || !coach || !token) {
-      showStatus("Preenche a sessão, o coach e o token.");
-      return;
-    }
-
     const data = {
-      token: token,
+      token,
       athlete_id: athleteId,
       session_id: sessionId,
-      coach: coach
+      coach
     };
 
-    showStatus("A enviar presença de " + athleteId + "...");
+    showStatus("A registar presença de " + athleteId + "...");
 
     try {
       const result = await fetch(SCRIPT_URL, {
@@ -115,23 +128,60 @@
       const answer = JSON.parse(resultText);
 
       if (answer.success) {
-        showStatus(
-          "Presença registada: " +
-          answer.athlete_id +
-          " — " + answer.message
-        );
+        attendanceCount++;
+        updateCounter();
+        showStatus("Presença registada: " + athleteId);
       } else {
         showStatus("Não registado: " + answer.message);
       }
-
     } catch (error) {
       console.error(error);
       showStatus(
-        "Não foi possível ler a resposta do servidor. " +
-        "A gravação ainda não está confirmada. " +
-        "Erro: " + error.message
+        "Não foi possível confirmar a resposta do servidor. " +
+        "Verifica a folha Attendance antes de voltar a ler este cartão."
       );
     }
+  }
+
+  function handleReading(event) {
+    if (!scanning) return;
+
+    let athleteId = "";
+
+    for (const record of event.message.records) {
+      if (record.recordType !== "text") continue;
+
+      try {
+        const decoder = new TextDecoder(record.encoding || "utf-8");
+        const rawText = decoder.decode(record.data);
+        const match = rawText.match(/ATH-\d{3}/i);
+
+        if (match) {
+          athleteId = match[0].toUpperCase();
+          break;
+        }
+      } catch (error) {
+        console.error("Erro ao interpretar NFC:", error);
+      }
+    }
+
+    if (!athleteId) {
+      showStatus("Não foi encontrado um ID de atleta no cartão.");
+      return;
+    }
+
+    const now = Date.now();
+
+    // Evita enviar duas vezes o mesmo cartão em 3 segundos.
+    if (athleteId === lastAthleteId && now - lastScanTime < 3000) {
+      return;
+    }
+
+    lastAthleteId = athleteId;
+    lastScanTime = now;
+
+    // Mantém os registos em fila, um de cada vez.
+    scanQueue = scanQueue.then(() => sendAttendance(athleteId));
   }
 
   startButton.addEventListener("click", async () => {
@@ -140,66 +190,63 @@
       return;
     }
 
-    if (!SCRIPT_URL.startsWith("https://")) {
-      showStatus("Falta configurar o Web app URL.");
+    const sessionId = document.getElementById("session").value.trim();
+    const coach = document.getElementById("coach").value.trim();
+    const token = document.getElementById("token").value.trim();
+
+    if (!sessionId || !coach || !token) {
+      showStatus("Preenche a sessão, o treinador e o token.");
       return;
     }
 
     try {
-      const reader = new NDEFReader();
-      await reader.scan();
+      reader = new NDEFReader();
+      controller = new AbortController();
 
-      startButton.disabled = true;
-      showStatus("Leitor ativo. Aproxima um cartão NFC.");
+      await reader.scan({ signal: controller.signal });
 
-      reader.onreading = async event => {
-  let athleteId = "";
+      scanning = true;
+      attendanceCount = 0;
+      lastAthleteId = "";
+      lastScanTime = 0;
+      scanQueue = Promise.resolve();
+      updateCounter();
 
-  for (const record of event.message.records) {
-    try {
-      let rawText = "";
-
-      if (record.recordType === "text") {
-        const decoder = new TextDecoder(
-          record.encoding || "utf-8"
-        );
-        rawText = decoder.decode(record.data);
-      } else {
-        continue;
-      }
-
-      console.log("NFC record:", rawText);
-
-      const match = rawText.match(/ATH-\d{3}/i);
-
-      if (match) {
-        athleteId = match[0].toUpperCase();
-        break;
-      }
-
-    } catch (error) {
-      console.error("Erro ao interpretar NFC:", error);
-    }
-  }
-
-  if (!athleteId) {
-    showStatus(
-      "Não foi encontrado ATH-001 no conteúdo de texto do cartão."
-    );
-    return;
-  }
-
-  await sendAttendance(athleteId);
-};
-
+      reader.onreading = handleReading;
       reader.onreadingerror = () => {
         showStatus("Erro ao ler o cartão. Tenta novamente.");
       };
 
+      startButton.disabled = true;
+      stopButton.disabled = false;
+
+      document.getElementById("session").disabled = true;
+      document.getElementById("coach").disabled = true;
+      document.getElementById("token").disabled = true;
+
+      showStatus("Leitor ativo. Aproxima o primeiro cartão NFC.");
+
     } catch (error) {
-      startButton.disabled = false;
+      scanning = false;
       showStatus("Não foi possível iniciar o NFC: " + error.message);
     }
+  });
+
+  stopButton.addEventListener("click", () => {
+    scanning = false;
+
+    if (controller) {
+      controller.abort();
+    }
+
+    startButton.disabled = false;
+    stopButton.disabled = true;
+
+    document.getElementById("session").disabled = false;
+    document.getElementById("coach").disabled = false;
+    document.getElementById("token").disabled = false;
+
+    showStatus("Leitor parado. Presenças registadas: " + attendanceCount);
   });
 </script>
 
