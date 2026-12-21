@@ -1,0 +1,162 @@
+
+<!DOCTYPE html>
+<html lang="pt">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>NFC Attendance</title>
+  <style>
+    body {
+      font-family: Arial, sans-serif;
+      max-width: 480px;
+      margin: 35px auto;
+      padding: 20px;
+      background: #f4f6f8;
+      color: #222;
+    }
+    h1 { text-align: center; }
+    label { display: block; margin-top: 18px; font-weight: bold; }
+    input, button {
+      width: 100%;
+      box-sizing: border-box;
+      padding: 14px;
+      margin-top: 8px;
+      font-size: 16px;
+      border-radius: 8px;
+    }
+    input { border: 1px solid #bbb; }
+    button {
+      border: 0;
+      background: #1769aa;
+      color: white;
+      font-weight: bold;
+      cursor: pointer;
+      margin-top: 24px;
+    }
+    button:disabled { background: #888; }
+    #status {
+      margin-top: 22px;
+      padding: 14px;
+      background: white;
+      border-radius: 8px;
+      text-align: center;
+      min-height: 24px;
+    }
+  </style>
+</head>
+<body>
+
+  <h1>NFC Attendance</h1>
+
+  <label for="session">Session ID</label>
+  <input id="session" type="text" placeholder="Ex.: SES-008">
+
+  <label for="coach">Coach</label>
+  <input id="coach" type="text" value="Jhonata">
+
+  <label for="token">NFC Token</label>
+  <input id="token" type="password" placeholder="Introduz o teu token">
+
+  <button id="start">Start NFC Scanner</button>
+
+  <div id="status">Ready to scan.</div>
+
+<script>
+  // Substitui pelo teu Web app URL do Google Apps Script.
+  const SCRIPT_URL = "https://script.google.com/macros/s/AKfycbxwfV_fqIW5Gxg2SMKjyEh1ktEQfx3VBtoqn2WCV8cgEaMBVOn5OmH-Hr67ojRyLTgj/exec";
+
+  const statusBox = document.getElementById("status");
+  const startButton = document.getElementById("start");
+
+  function showStatus(message) {
+    statusBox.textContent = message;
+  }
+
+  async function sendAttendance(athleteId) {
+    const sessionId = document.getElementById("session").value.trim();
+    const coach = document.getElementById("coach").value.trim();
+    const token = document.getElementById("token").value.trim();
+
+    if (!sessionId || !coach || !token) {
+      showStatus("Preenche a sessão, o coach e o token.");
+      return;
+    }
+
+    const data = {
+      token: token,
+      athlete_id: athleteId,
+      session_id: sessionId,
+      coach: coach
+    };
+
+    try {
+      await fetch(SCRIPT_URL, {
+        method: "POST",
+        mode: "no-cors",
+        headers: {
+          "Content-Type": "text/plain;charset=UTF-8"
+        },
+        body: JSON.stringify(data)
+      });
+
+      showStatus(
+        "Pedido enviado para " + athleteId +
+        ". Confirma o registo na folha Attendance."
+      );
+
+    } catch (error) {
+      showStatus("Falha no envio. Verifica a ligação à internet.");
+    }
+  }
+
+  startButton.addEventListener("click", async () => {
+    if (!("NDEFReader" in window)) {
+      showStatus("NFC não suportado. Abre esta página no Chrome do Samsung.");
+      return;
+    }
+
+    if (!SCRIPT_URL.startsWith("https://")) {
+      showStatus("Ainda falta configurar o Web app URL.");
+      return;
+    }
+
+    try {
+      const reader = new NDEFReader();
+      await reader.scan();
+
+      startButton.disabled = true;
+      showStatus("Leitor ativo. Aproxima um cartão NFC.");
+
+      reader.onreading = async event => {
+        let athleteId = "";
+
+        for (const record of event.message.records) {
+          if (record.recordType === "text") {
+            const decoder = new TextDecoder(record.encoding || "utf-8");
+            athleteId = decoder.decode(record.data).trim();
+            break;
+          }
+        }
+
+        if (!athleteId) {
+          showStatus("Não foi encontrado um ID de atleta no cartão.");
+          return;
+        }
+
+        showStatus("Cartão lido: " + athleteId);
+        await sendAttendance(athleteId);
+      };
+
+      reader.onreadingerror = () => {
+        showStatus("Erro ao ler o cartão. Tenta novamente.");
+      };
+
+    } catch (error) {
+      startButton.disabled = false;
+      showStatus("Não foi possível iniciar o NFC: " + error.message);
+    }
+  });
+</script>
+
+</body>
+</html>
