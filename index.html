@@ -153,26 +153,44 @@
       showStatus("Leitor ativo. Aproxima um cartão NFC.");
 
       reader.onreading = async event => {
-        let athleteId = "";
+  let athleteId = "";
 
-        for (const record of event.message.records) {
-          if (record.recordType === "text") {
-            const decoder = new TextDecoder(record.encoding || "utf-8");
-            const rawText = decoder.decode(record.data).trim();
-            const match = rawText.match(/ATH-\d{3}/i);
+  for (const record of event.message.records) {
+    try {
+      let rawText = "";
 
-            athleteId = match ? match[0].toUpperCase() : "";
-            break;
-          }
-        }
+      if (record.recordType === "text") {
+        const decoder = new TextDecoder(
+          record.encoding || "utf-8"
+        );
+        rawText = decoder.decode(record.data);
+      } else {
+        continue;
+      }
 
-        if (!athleteId) {
-          showStatus("Não foi encontrado um ID de atleta no cartão.");
-          return;
-        }
+      console.log("NFC record:", rawText);
 
-        await sendAttendance(athleteId);
-      };
+      const match = rawText.match(/ATH-\d{3}/i);
+
+      if (match) {
+        athleteId = match[0].toUpperCase();
+        break;
+      }
+
+    } catch (error) {
+      console.error("Erro ao interpretar NFC:", error);
+    }
+  }
+
+  if (!athleteId) {
+    showStatus(
+      "Não foi encontrado ATH-001 no conteúdo de texto do cartão."
+    );
+    return;
+  }
+
+  await sendAttendance(athleteId);
+};
 
       reader.onreadingerror = () => {
         showStatus("Erro ao ler o cartão. Tenta novamente.");
