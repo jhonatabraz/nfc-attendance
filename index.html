@@ -133,7 +133,9 @@
         for (const record of event.message.records) {
           if (record.recordType === "text") {
             const decoder = new TextDecoder(record.encoding || "utf-8");
-            athleteId = decoder.decode(record.data).trim();
+            const rawText = decoder.decode(record.data).trim();
+            const match = rawText.match(/\bATH-\d+\b/i);
+            athleteId = match ? match[0].toUpperCase() : "";
             break;
           }
         }
