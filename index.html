@@ -1,84 +1,106 @@
-
 <!DOCTYPE html>
-<html lang="pt">
+<html lang="pt-PT">
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>NFC Attendance</title>
+  <meta name="theme-color" content="#120C24">
+  <meta name="description" content="Registo de presenças da Tribe Inline Freestyle por NFC.">
+  <link rel="manifest" href="./manifest.json">
+  <link rel="icon" type="image/png" sizes="192x192" href="./icon-192.png">
+  <link rel="apple-touch-icon" href="./icon-192.png">
+  <title>Tribe NFC Attendance</title>
   <style>
+    :root {
+      color-scheme: dark;
+      --night: #120C24;
+      --plum: #300F41;
+      --purple: #742F78;
+      --magenta: #C24898;
+      --pink: #D990C5;
+      --white: #FFF8FF;
+      --muted: #D9C6DE;
+      --line: #85428E;
+    }
+    * { box-sizing: border-box; }
     body {
       font-family: Arial, sans-serif;
       max-width: 480px;
-      margin: 35px auto;
-      padding: 20px;
-      background: #f4f6f8;
-      color: #222;
+      margin: 0 auto;
+      padding: 22px 18px 34px;
+      background:
+        radial-gradient(ellipse at top, #49204f 0%, var(--night) 55%),
+        var(--night);
+      color: var(--white);
+      min-height: 100vh;
     }
-    h1 { text-align: center; }
-    label {
-      display: block;
-      margin-top: 18px;
-      font-weight: bold;
+    .brand { text-align: center; margin: 4px 0 22px; }
+    .brand img { width: min(100%, 300px); max-height: 190px; object-fit: contain; }
+    .brand h1 { font-size: 25px; margin: 12px 0 4px; letter-spacing: .3px; }
+    .brand p { color: var(--pink); margin: 0; font-size: 14px; }
+    .panel {
+      background: rgba(26, 13, 43, .94);
+      border: 1px solid var(--line);
+      border-radius: 20px;
+      padding: 18px;
+      box-shadow: 0 12px 34px rgba(0,0,0,.25);
     }
+    label { display: block; margin-top: 16px; font-weight: bold; color: var(--pink); }
     input, button {
-      width: 100%;
-      box-sizing: border-box;
-      padding: 14px;
-      margin-top: 8px;
-      font-size: 16px;
-      border-radius: 8px;
+      width: 100%; box-sizing: border-box; padding: 14px;
+      margin-top: 8px; font-size: 16px; border-radius: 10px;
     }
-    input { border: 1px solid #bbb; }
+    input {
+      border: 1px solid #9564A0; background: #1B102B;
+      color: var(--white); outline: none;
+    }
+    input:focus { border-color: var(--pink); box-shadow: 0 0 0 2px #D990C533; }
     button {
-      border: 0;
-      background: #1769aa;
-      color: white;
-      font-weight: bold;
-      cursor: pointer;
-      margin-top: 20px;
+      border: 0; color: white; font-weight: bold; cursor: pointer; margin-top: 18px;
     }
-    button:disabled { background: #888; }
-    #stop {
-      background: #b3261e;
+    #start { background: linear-gradient(110deg, #D12B9B, #9C1686); }
+    #stop { background: #482052; border: 1px solid #9A50A5; }
+    button:disabled { opacity: .48; cursor: not-allowed; }
+    #counter {
+      text-align: center; font-size: 18px; font-weight: bold;
+      margin-top: 18px; padding: 15px; border: 1px solid var(--line);
+      border-radius: 12px; background: #241333;
     }
     #status {
-      margin-top: 22px;
-      padding: 14px;
-      background: white;
-      border-radius: 8px;
-      text-align: center;
-      min-height: 24px;
+      margin-top: 14px; padding: 15px; background: #241333;
+      border: 1px solid #64336E; border-radius: 12px;
+      text-align: center; min-height: 48px; color: var(--pink);
     }
-    #counter {
-      text-align: center;
-      font-size: 18px;
-      font-weight: bold;
-      margin-top: 18px;
-    }
+    .foot { text-align: center; color: var(--muted); font-size: 12px; margin-top: 18px; }
   </style>
 </head>
 <body>
+  <header class="brand">
+    <img src="./icon-512.png" alt="Tribe Inline Freestyle">
+    <h1>NFC Attendance</h1>
+    <p>Controlo de presenças · Tribe Inline Freestyle</p>
+  </header>
 
-  <h1>NFC Attendance</h1>
+  <main class="panel">
+    <label for="session">Session ID</label>
+    <input id="session" type="text" placeholder="Ex.: SES-008" autocomplete="off">
 
-  <label for="session">Session ID</label>
-  <input id="session" type="text" placeholder="Ex.: SES-008">
+    <label for="coach">Coach</label>
+    <input id="coach" type="text" value="Jhonata" autocomplete="off">
 
-  <label for="coach">Coach</label>
-  <input id="coach" type="text" value="Jhonata">
+    <label for="token">NFC Token</label>
+    <input id="token" type="password" placeholder="Introduz o teu token" autocomplete="off">
 
-  <label for="token">NFC Token</label>
-  <input id="token" type="password" placeholder="Introduz o teu token">
+    <button id="start">◉ &nbsp; Start NFC Scanner</button>
+    <button id="stop" disabled>■ &nbsp; Stop Scanner</button>
 
-  <button id="start">Start NFC Scanner</button>
-  <button id="stop" disabled>Stop Scanner</button>
+    <div id="counter">Presenças registadas: 0</div>
+    <div id="status" role="status" aria-live="polite">Ready to scan. Aproxima o cartão NFC de um atleta.</div>
+  </main>
 
-  <div id="counter">Presenças registadas: 0</div>
-  <div id="status">Ready to scan.</div>
+  <div class="foot">TRIBE INLINE FREESTYLE</div>
 
 <script>
   const SCRIPT_URL = "https://script.google.com/macros/s/AKfycbxwfV_fqIW5Gxg2SMKjyEh1ktEQfx3VBtoqn2WCV8cgEaMBVOn5OmH-Hr67ojRyLTgj/exec";
-
   const statusBox = document.getElementById("status");
   const startButton = document.getElementById("start");
   const stopButton = document.getElementById("stop");
@@ -91,10 +113,7 @@
   let lastScanTime = 0;
   let scanQueue = Promise.resolve();
 
-  function showStatus(message) {
-    statusBox.textContent = message;
-  }
-
+  function showStatus(message) { statusBox.textContent = message; }
   function updateCounter() {
     document.getElementById("counter").textContent =
       "Presenças registadas: " + attendanceCount;
@@ -105,25 +124,16 @@
     const coach = document.getElementById("coach").value.trim();
     const token = document.getElementById("token").value.trim();
 
-    const data = {
-      token,
-      athlete_id: athleteId,
-      session_id: sessionId,
-      coach
-    };
-
+    const data = { token, athlete_id: athleteId, session_id: sessionId, coach };
     showStatus("A registar presença de " + athleteId + "...");
 
     try {
       const result = await fetch(SCRIPT_URL, {
         method: "POST",
-        headers: {
-          "Content-Type": "text/plain;charset=UTF-8"
-        },
+        headers: { "Content-Type": "text/plain;charset=UTF-8" },
         body: JSON.stringify(data),
         redirect: "follow"
       });
-
       const resultText = await result.text();
       const answer = JSON.parse(resultText);
 
@@ -136,30 +146,21 @@
       }
     } catch (error) {
       console.error(error);
-      showStatus(
-        "Não foi possível confirmar a resposta do servidor. " +
-        "Verifica a folha Attendance antes de voltar a ler este cartão."
-      );
+      showStatus("Não foi possível confirmar a resposta do servidor. Verifica a folha Attendance antes de voltar a ler este cartão.");
     }
   }
 
   function handleReading(event) {
     if (!scanning) return;
-
     let athleteId = "";
 
     for (const record of event.message.records) {
       if (record.recordType !== "text") continue;
-
       try {
         const decoder = new TextDecoder(record.encoding || "utf-8");
         const rawText = decoder.decode(record.data);
         const match = rawText.match(/ATH-\d{3}/i);
-
-        if (match) {
-          athleteId = match[0].toUpperCase();
-          break;
-        }
+        if (match) { athleteId = match[0].toUpperCase(); break; }
       } catch (error) {
         console.error("Erro ao interpretar NFC:", error);
       }
@@ -171,16 +172,10 @@
     }
 
     const now = Date.now();
-
-    // Evita enviar duas vezes o mesmo cartão em 3 segundos.
-    if (athleteId === lastAthleteId && now - lastScanTime < 3000) {
-      return;
-    }
-
+    if (athleteId === lastAthleteId && now - lastScanTime < 3000) return;
     lastAthleteId = athleteId;
     lastScanTime = now;
 
-    // Mantém os registos em fila, um de cada vez.
     scanQueue = scanQueue.then(() => sendAttendance(athleteId));
   }
 
@@ -202,7 +197,6 @@
     try {
       reader = new NDEFReader();
       controller = new AbortController();
-
       await reader.scan({ signal: controller.signal });
 
       scanning = true;
@@ -213,19 +207,14 @@
       updateCounter();
 
       reader.onreading = handleReading;
-      reader.onreadingerror = () => {
-        showStatus("Erro ao ler o cartão. Tenta novamente.");
-      };
+      reader.onreadingerror = () => showStatus("Erro ao ler o cartão. Tenta novamente.");
 
       startButton.disabled = true;
       stopButton.disabled = false;
-
       document.getElementById("session").disabled = true;
       document.getElementById("coach").disabled = true;
       document.getElementById("token").disabled = true;
-
       showStatus("Leitor ativo. Aproxima o primeiro cartão NFC.");
-
     } catch (error) {
       scanning = false;
       showStatus("Não foi possível iniciar o NFC: " + error.message);
@@ -234,21 +223,24 @@
 
   stopButton.addEventListener("click", () => {
     scanning = false;
-
-    if (controller) {
-      controller.abort();
-    }
+    if (controller) controller.abort();
 
     startButton.disabled = false;
     stopButton.disabled = true;
-
     document.getElementById("session").disabled = false;
     document.getElementById("coach").disabled = false;
     document.getElementById("token").disabled = false;
-
     showStatus("Leitor parado. Presenças registadas: " + attendanceCount);
   });
-</script>
 
+  // Service worker enables the installable PWA shell.
+  if ("serviceWorker" in navigator) {
+    window.addEventListener("load", () => {
+      navigator.serviceWorker.register("./sw.js").catch(error =>
+        console.error("Falha ao registar service worker:", error)
+      );
+    });
+  }
+</script>
 </body>
 </html>
