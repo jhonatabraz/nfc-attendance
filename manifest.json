@@ -1,0 +1,27 @@
+{
+  "id": "./",
+  "name": "Tribe NFC Attendance",
+  "short_name": "Tribe NFC",
+  "description": "Registo de presenças da Tribe Inline Freestyle por NFC.",
+  "lang": "pt-PT",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#120C24",
+  "theme_color": "#120C24",
+  "icons": [
+    {
+      "src": "./icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "./icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    }
+  ]
+}
